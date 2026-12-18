@@ -1,0 +1,201 @@
+/* animations.css : lapisan animasi tambahan untuk tema Bootswatch Morph.
+   - Hanya MENAMBAH gerak (transform, opacity). Tidak mengubah warna, radius, font, tata letak, atau bayangan Morph.
+   - Muat SETELAH bootstrap.min.css (dan app.css) agar Morph tetap jadi sumber gaya utama.
+   - Hanya properti yang dianimasikan compositor (opacity, transform, translate) yang dipakai untuk gerak scroll,
+     sehingga tidak memicu layout/paint ulang dan tetap 60 FPS.
+   - Semua gerak dimatikan/diperhalus di blok prefers-reduced-motion paling bawah. */
+
+:root {
+  --anim-ease-out: cubic-bezier(.22, 1, .36, 1);       /* mulai cepat, berhenti lembut */
+  --anim-ease-fade: cubic-bezier(.33, 1, .68, 1);      /* pudar halus tanpa hentakan awal */
+  --anim-ease-apple: cubic-bezier(.16, 1, .3, 1);      /* meluncur lalu mengendap sangat lembut (ala Apple) */
+  --anim-ease-standard: cubic-bezier(.25, .1, .25, 1); /* "ease" standar yang tenang */
+  --anim-ease-spring: cubic-bezier(.34, 1.56, .64, 1); /* sedikit overshoot untuk "pop" */
+  --anim-rise: 32px;                                   /* jarak naik bawaan keyframe anim-rise */
+}
+
+/* ===== A. SCROLL & VIEWPORT REVEAL ===== */
+/* Kelas .anim-reveal dipasang oleh animations.js, jadi tanpa JS konten tetap tampil normal.
+   Animasi reveal dijalankan lewat Web Animations API (opacity + transform di compositor); kelas ini hanya
+   menyembunyikan elemen sampai gilirannya. .is-prewarm mempromosikan layer sebelum elemen masuk layar:
+   opacity .01 (bukan 0) membuat compositor sudah me-raster kontennya, sehingga frame pertama tidak patah. */
+.anim-reveal { opacity: 0; }
+.anim-reveal.is-prewarm { opacity: .01; }
+/* hanya opacity: will-change: transform akan membuat containing block baru dan memicu layout ulang */
+.is-prewarm { will-change: opacity; }
+@keyframes anim-rise {
+  from { opacity: 0; transform: translate3d(0, var(--anim-rise), 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* Indikator progres baca: garis tipis di tepi atas, memakai warna primer Morph */
+.anim-progress {
+  position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 1100;
+  background: var(--bs-primary-bg, #378dfc);
+  transform: scaleX(var(--anim-scroll, 0)); transform-origin: 0 50%;
+  pointer-events: none; will-change: transform;
+}
+@supports (animation-timeline: scroll()) {
+  .anim-progress { transform: scaleX(0); animation: anim-progress linear both; animation-timeline: scroll(root block); }
+  @keyframes anim-progress { to { transform: scaleX(1); } }
+}
+
+/* Parallax halus: pembungkus dekoratif hero. Cadangan JS mengisi inline transform (maks ±24px). */
+[data-anim-parallax] { transform: translate3d(0, var(--anim-py, 0px), 0); will-change: transform; }
+
+/* Scroll-driven animation (Chrome/Edge/Safari modern): dijalankan compositor, mengikuti scroll tanpa telat
+   satu frame seperti parallax berbasis JS. Browser lain otomatis memakai cadangan JS di animations.js. */
+@supports (animation-timeline: view()) {
+  [data-anim-parallax] {
+    transform: none;
+    animation: anim-parallax linear both;
+    animation-timeline: view();
+    animation-range: cover 0% cover 100%;
+  }
+  @keyframes anim-parallax {
+    from { transform: translate3d(0, -24px, 0); }
+    to   { transform: translate3d(0, 24px, 0); }
+  }
+  /* Kedalaman tambahan: kedua kartu ilustrasi bergerak berlawanan sangat tipis (properti `translate`,
+     terpisah dari `transform` milik animasi reveal sehingga keduanya tidak saling menimpa). */
+  [data-anim-parallax] > .card:nth-child(1) {
+    animation: anim-drift-a linear both; animation-timeline: view(); animation-range: cover 0% cover 100%;
+  }
+  [data-anim-parallax] > .card:nth-child(2) {
+    animation: anim-drift-b linear both; animation-timeline: view(); animation-range: cover 0% cover 100%;
+  }
+  @keyframes anim-drift-a { from { translate: 0 9px; }  to { translate: 0 -9px; } }
+  @keyframes anim-drift-b { from { translate: 0 -9px; } to { translate: 0 9px; } }
+
+  /* Transisi antar-section: isi hero mengecil dan memudar lembut saat digulir keluar, mengikuti scroll */
+  #home > .container {
+    animation: anim-hero-exit linear both;
+    animation-timeline: view();
+    animation-range: exit 0% exit 100%;
+  }
+  @keyframes anim-hero-exit {
+    from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    to   { opacity: 0; transform: translate3d(0, -28px, 0) scale(.95); }
+  }
+}
+
+/* ===== B. MIKRO-INTERAKSI ===== */
+/* Tombol: tekan/lepas responsif + kilau tipis saat hover */
+.btn, .btn-solid, .btn-outline, .btn-subtle, .btn-text, .btn-icon, .chip:is(button) {
+  transition-property: color, background-color, border-color, box-shadow, transform;
+  transition-duration: .28s;
+  transition-timing-function: var(--anim-ease-apple);
+}
+.btn:not(:disabled):active, .btn-icon:not(:disabled):active, .chip:is(button):not(:disabled):active {
+  transform: translateY(1px) scale(.97);
+  transition-duration: .08s;
+}
+.chip:is(button):not(:disabled):hover { transform: translateY(-1px); }
+
+.btn-solid, .btn-outline, .btn-subtle { position: relative; overflow: hidden; isolation: isolate; }
+.btn-solid::after, .btn-outline::after, .btn-subtle::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / .28) 50%, transparent 65%);
+  transform: translateX(-120%);
+}
+.btn-solid:not(:disabled):hover::after, .btn-outline:not(:disabled):hover::after, .btn-subtle:not(:disabled):hover::after {
+  transform: translateX(120%); transition: transform .7s var(--anim-ease-out);
+}
+/* Saat proses scan: kilau berulang + ikon berdenyut. aria-busy dipasang oleh script.js */
+.btn[aria-busy="true"]::after { animation: anim-sheen 1.3s linear infinite; }
+.btn[aria-busy="true"] { cursor: progress; }
+@keyframes anim-sheen { from { transform: translateX(-120%); } to { transform: translateX(120%); } }
+
+/* Kartu: lift Morph dibuat sedikit lebih halus (hanya mengubah variabel milik Morph) */
+.hover-lift { --bs-hover-lift-transform: translateY(-.1875rem); --bs-hover-lift-transition-duration: .45s; --bs-hover-lift-transition-timing: var(--anim-ease-apple); }
+
+/* Ganti tema terang/gelap: transisi warna singkat, kelas dipasang JS hanya ±400 ms */
+.anim-theme-switching, .anim-theme-switching *, .anim-theme-switching *::before, .anim-theme-switching *::after {
+  transition: background-color .35s ease, color .35s ease, border-color .35s ease, box-shadow .35s ease, fill .35s ease !important;
+}
+
+/* Formulir: fokus mulus, tanpa menggeser tata letak (hanya warna/bayangan, bukan ukuran) */
+.form-control { transition-property: border-color, box-shadow, background-color; transition-duration: .22s; transition-timing-function: var(--anim-ease-out); }
+.form-field .form-label { transition: color .2s ease; }
+.form-field:focus-within .form-label { color: var(--bs-primary-fg, inherit); }
+.form-text, .invalid-feedback { transition: color .2s ease; }
+
+/* Dialog / drawer / menu: easing overlay yang lebih lembut lewat variabel resmi Morph */
+.drawer { --bs-drawer-transition-duration: .38s; --bs-drawer-transition-timing: var(--anim-ease-out); }
+.dialog { --bs-dialog-transition-duration: .32s; --bs-dialog-transition-timing: var(--anim-ease-out); }
+.menu   { --bs-menu-transition-duration: .2s;   --bs-menu-transition-timing: var(--anim-ease-out); }
+/* Tautan menu di drawer muncul berurutan */
+.drawer[open]:not(.hiding) .navbar-nav > li { animation: anim-rise .45s var(--anim-ease-out) backwards; --anim-rise: 10px; }
+.drawer[open]:not(.hiding) .navbar-nav > li:nth-child(1) { animation-delay: 90ms; }
+.drawer[open]:not(.hiding) .navbar-nav > li:nth-child(2) { animation-delay: 140ms; }
+.drawer[open]:not(.hiding) .navbar-nav > li:nth-child(3) { animation-delay: 190ms; }
+.drawer[open]:not(.hiding) .navbar-nav > li:nth-child(4) { animation-delay: 240ms; }
+
+/* ===== C. FITUR SPAMGUARD AI ===== */
+/* Pergantian panel hasil (idle / loading / output) */
+#result-idle:not([hidden]), #result-loading:not([hidden]) { animation: anim-fade .35s ease both; }
+@keyframes anim-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* Scanline tipis di atas textarea selama pemindaian (textarea di-set readonly oleh script.js) */
+.anim-scan { position: relative; }
+.anim-scanline {
+  position: absolute; inset: 0; overflow: hidden; border-radius: var(--bs-radius-5, .5rem);
+  pointer-events: none; opacity: 0; transition: opacity .25s ease;
+}
+.anim-scanline::before {
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 38%;
+  background: linear-gradient(to bottom, transparent, color-mix(in oklch, var(--bs-primary-bg, #378dfc) 22%, transparent) 85%, var(--bs-primary-bg, #378dfc));
+  border-bottom: 2px solid var(--bs-primary-bg, #378dfc);
+  transform: translateY(-100%);
+}
+.anim-scan:has(textarea[readonly]) .anim-scanline { opacity: .85; }
+.anim-scan:has(textarea[readonly]) .anim-scanline::before { animation: anim-scan 1.5s var(--anim-ease-out) infinite; }
+@keyframes anim-scan { from { transform: translateY(-100%); } to { transform: translateY(265%); } }
+
+/* Progress batang indeterminate di panel loading */
+.anim-indeterminate .progress-bar { width: 40% !important; animation: anim-indeterminate 1.3s ease-in-out infinite; }
+@keyframes anim-indeterminate { from { transform: translateX(-110%); } to { transform: translateX(260%); } }
+
+/* Hasil muncul: panel naik lembut, alert + badge berbeda untuk spam vs aman */
+#result-output:not([hidden]) { animation: anim-rise .5s var(--anim-ease-out) backwards; --anim-rise: 12px; }
+#result-output[data-result="spam"]:not([hidden]) #result-alert { animation: anim-shake .55s .18s cubic-bezier(.36, .07, .19, .97) both; }
+#result-output[data-result="ham"]:not([hidden])  #result-alert { animation: anim-pop .5s .12s var(--anim-ease-spring) both; }
+#result-output:not([hidden]) #result-badge { animation: anim-pop .45s .3s var(--anim-ease-spring) backwards; }
+#result-output:not([hidden]) #result-icon  { animation: anim-pop .5s .2s var(--anim-ease-spring) backwards; }
+/* getar sangat halus (±3px) hanya untuk spam */
+@keyframes anim-shake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-3px, 0, 0); } 40% { transform: translate3d(3px, 0, 0); }
+  60% { transform: translate3d(-2px, 0, 0); } 80% { transform: translate3d(2px, 0, 0); }
+}
+@keyframes anim-pop { 0% { opacity: 0; transform: scale(.88); } 100% { opacity: 1; transform: scale(1); } }
+
+/* Flash-fade untuk baris/elemen baru (mis. riwayat pemeriksaan). Memakai --bs-table-bg-state milik Morph. */
+@property --anim-flash-a { syntax: "<number>"; inherits: false; initial-value: 0; }
+.anim-flash, .anim-flash > td, .anim-flash > th {
+  --anim-flash-a: 0;
+  animation: anim-flash 2s ease-out;
+}
+.anim-flash > td, .anim-flash > th { --bs-table-bg-state: color-mix(in oklch, var(--bs-primary-bg, #378dfc) calc(var(--anim-flash-a) * 32%), transparent); }
+.anim-flash:not(tr) { background-color: color-mix(in oklch, var(--bs-primary-bg, #378dfc) calc(var(--anim-flash-a) * 32%), transparent); }
+@keyframes anim-flash { from { --anim-flash-a: 1; } to { --anim-flash-a: 0; } }
+
+/* ===== AKSESIBILITAS ===== */
+@media (prefers-reduced-motion: reduce) {
+  .anim-reveal { opacity: 1 !important; }
+  .is-prewarm { will-change: auto; }
+  [data-anim-parallax], [data-anim-parallax] > .card, #home > .container { animation: none !important; transform: none; translate: none; }
+  [data-anim-parallax] { will-change: auto; }
+  .drawer[open] .navbar-nav > li,
+  #result-idle, #result-loading, #result-output, #result-output * { animation: none !important; will-change: auto; }
+  .anim-scanline, .btn::after { display: none !important; }
+  .btn:active, .chip:is(button):hover { transform: none !important; }
+  .anim-theme-switching, .anim-theme-switching * { transition: none !important; }
+  .anim-flash, .anim-flash > * { animation: none !important; }
+  .anim-indeterminate .progress-bar { animation: none; width: 100% !important; opacity: .6; }
+}
+@media print {
+  .anim-reveal { opacity: 1 !important; }
+  [data-anim-parallax], [data-anim-parallax] > .card, #home > .container { animation: none !important; transform: none; translate: none; }
+  .anim-progress { display: none; }
+}

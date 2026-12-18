@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ kode }} | SPAMGUARD AI</title>
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem("sg-theme"); } catch (e) {}
+      if (t !== "light" && t !== "dark") t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.setAttribute("data-bs-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/animations.css') }}">
+</head>
+<body>
+  <main class="container min-vh-100 d-flex align-items-center justify-content-center py-12">
+    <div class="card theme-danger text-center w-100">
+      <div class="card-body p-11">
+        <span class="avatar avatar-xl avatar-subtle theme-danger mb-7"><i class="bi bi-shield-exclamation"></i></span>
+        <p class="fs-5xl fw-bold fg-danger mb-3">{{ kode }}</p>
+        <h1 class="h3">{{ judul }}</h1>
+        <p class="fg-2 mb-9">{{ pesan }}</p>
+        <a href="{{ url_for('index') }}" class="btn btn-outline theme-primary btn-lg"><i class="bi bi-house"></i> Back to home</a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
